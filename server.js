@@ -66,5 +66,5 @@ http.createServer(async(req,res)=>{
   }
   const f={'/':'play.html','/host':'host.html','/style.css':'style.css'}[u.pathname];
   if(!f){res.writeHead(404);return res.end('Not found')}
-  res.writeHead(200,{'Content-Type':types[path.extname(f)]});res.end(fs.readFileSync(path.join(__dirname,'public',f)));
+  res.writeHead(200,{'Content-Type':types[path.extname(f)]});res.end(fs.readFileSync(path.join(path.join(__dirname,f))));
 }).listen(PORT,()=>console.log('Quiz running on port '+PORT+'  | host page: /host?key='+KEY));
