@@ -1,31 +1,40 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chanukah Challenge</title><link rel="stylesheet" href="/style.css"></head>
 <body><div class="wrap" id="app"></div><script>
-const app=document.getElementById('app');let name=localStorage.getItem('qname')||'',v=null,off=0,joined=false,es;
+let AC;function beep(f=660,d=.12,t='sine',v=.15,w=0){try{AC=AC||new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+w;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+d)}catch{}}
+function confetti(){const c=document.createElement('canvas');c.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:9';c.width=innerWidth;c.height=innerHeight;document.body.appendChild(c);const x=c.getContext('2d'),cols=['#ffd54a','#fff','#4f7bff','#ff9f1c','#6dff9c'];
+ const P=Array.from({length:140},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,vx:Math.random()*4-2,vy:Math.random()*4+2,s:Math.random()*8+4,c:cols[Math.random()*5|0],r:Math.random()*6}));let n=0;
+ (function f(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=.1;x.fillStyle=p.c;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()});if(++n<220)requestAnimationFrame(f);else c.remove()})()}
+function menorah(n){let h='';for(let i=0;i<9;i++){const sh=i===4,k=i<4?i:i-5;h+=`<div class="cd ${sh?'sh on':''} ${!sh&&k<n?'on':''}"></div>`}return `<div class="menorah">${h}</div><div class="base"></div>`}
+const st=document.createElement('div');st.className='stars';for(let i=0;i<45;i++){const s=document.createElement('i');s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;animation-delay:${Math.random()*3}s`;st.appendChild(s)}document.body.prepend(st);
 const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function connect(){es&&es.close();es=new EventSource('/events?name='+encodeURIComponent(name));
- es.onmessage=m=>{v=JSON.parse(m.data);off=v.now-Date.now();render()}}
-function joinForm(err){app.innerHTML=`<h1>🕎 Chanukah Challenge</h1><div class="card"><h2>Enter your name</h2><input id="n" maxlength="20" placeholder="Your name" value="${e(name)}"><button id="go">Join game</button><div>${err||''}</div></div>`;
- document.getElementById('go').onclick=async()=>{const n=document.getElementById('n').value.trim();if(!n)return;
+const lit=v=>{const x=v.qi+(['review','board','final'].includes(v.phase)?1:0);return x<=0?0:(x%8||8)};
+const app=document.getElementById('app');let name=localStorage.getItem('qname')||'',v=null,off=0,joined=false,es,shown='',lastKey='';
+function connect(){es&&es.close();es=new EventSource('/events?name='+encodeURIComponent(name));es.onmessage=m=>{v=JSON.parse(m.data);off=v.now-Date.now();render()}}
+function joinForm(err){app.innerHTML=`<div class="fresh">${menorah(8)}<h1>Chanukah Challenge</h1><div class="card"><h2>Enter your name</h2><input id="n" maxlength="20" placeholder="Your name" value="${e(name)}"><button id="go">Join game 🕎</button><div>${err||''}</div></div></div>`;
+ document.getElementById('go').onclick=async()=>{beep(660,.1);const n=document.getElementById('n').value.trim();if(!n)return;
   const r=await fetch('/api/join',{method:'POST',body:JSON.stringify({name:n})});const d=await r.json();
   if(d.name){name=d.name;localStorage.setItem('qname',name);joined=true;connect()}else joinForm(d.error)}}
-async function send(){const t=document.getElementById('a').value;await fetch('/api/answer',{method:'POST',body:JSON.stringify({name,text:t})});
+async function send(){const t=document.getElementById('a').value;await fetch('/api/answer',{method:'POST',body:JSON.stringify({name,text:t})});beep(880,.1);
  document.getElementById('st').textContent=t.trim()?'✓ Sent! You can still edit and resend.':''}
 function render(){
- if(!joined||!v.me&&v.phase!=='lobby'&&!v.me){ if(!joined)return; }
- const me=v.me||{score:0,gain:0,rank:0,answer:''};
- const head=`<h1>🕎 ${e(name)}</h1><div class="sm">Score: ${me.score}</div>`;
- if(v.phase==='lobby'){app.innerHTML=head+`<div class="card"><h2>You're in! 🎉</h2>Waiting for the host to start…<br>${v.count} player(s) joined</div>`}
- else if(v.phase==='question'){
-  const old=document.getElementById('a');const keep=old?old.value:me.answer;
-  app.innerHTML=head+`<div class="card"><div class="sm">Question ${v.qi+1} / ${v.total}</div><div class="q" dir="auto">${e(v.q)}</div><div class="time" id="t"></div><div class="bar"><i id="b"></i></div></div>
-  <textarea id="a" rows="4" dir="auto" placeholder="Type your answer…">${e(keep)}</textarea><button id="s">Send answer</button><div id="st" class="sm">${me.answer?'✓ Sent! You can still edit and resend.':''}</div>`;
-  document.getElementById('s').onclick=send;tick()}
- else if(v.phase==='review'){app.innerHTML=head+`<div class="card"><h2>⏱ Time's up!</h2><div class="q" dir="auto">${e(v.q)}</div><p>Your answer:</p><div class="row" dir="auto">${e(me.answer)||'<i>No answer</i>'}</div><p class="sm">The host is checking answers…</p></div>`}
- else if(v.phase==='board'||v.phase==='final'){
-  app.innerHTML=head+`<div class="card"><h2>${v.phase==='final'?'🏆 Final results':'Leaderboard'}</h2>${me.gain?`<div class="gain">+${me.gain} this round!</div>`:''}<div>You're #${me.rank} of ${v.count}</div></div>`+
-  v.board.slice(0,8).map((p,i)=>`<div class="row ${p.name===name?'t1':''}"><b>${i+1}. ${e(p.name)}</b><span>${p.score}</span></div>`).join('')}}
-function tick(){if(v.phase!=='question')return;const left=Math.max(0,v.endsAt-(Date.now()+off));
- const t=document.getElementById('t'),b=document.getElementById('b');if(!t)return;t.textContent=Math.ceil(left/1000);b.style.width=(left/(v.secs*10))+'%';
- if(left>0)requestAnimationFrame(()=>setTimeout(tick,200))}
+ if(!joined)return;const key=v.phase+':'+v.qi;
+ if(v.phase==='question'&&shown===key&&document.getElementById('a'))return;
+ const fresh=key!==lastKey;lastKey=key;shown=v.phase==='question'?key:'';
+ const me=v.me||{score:0,gain:0,rank:0,answer:'',credit:0};
+ const head=menorah(lit(v))+`<h1>${e(name)}</h1><div class="sm">⭐ ${me.score} points</div>`;let b='';
+ if(v.phase==='lobby')b=`<div class="card"><h2>You're in! 🎉</h2>Waiting for the host to start…<br>${v.count} player(s) joined</div>`;
+ else if(v.phase==='question'){const old=document.getElementById('a');const keep=old?old.value:me.answer;
+  b=`<div class="card"><div class="sm">Question ${v.qi+1} / ${v.total}</div><div class="q" dir="auto">${e(v.q)}</div><div class="time" id="t"></div><div class="bar"><i id="b"></i></div></div>
+  <textarea id="a" rows="4" dir="auto" placeholder="Type your answer…">${e(keep)}</textarea><button id="s">Send answer</button><div id="st" class="sm">${me.answer?'✓ Sent! You can still edit and resend.':''}</div>`;}
+ else if(v.phase==='review')b=`<div class="card"><h2>⏱ Time's up!</h2><div class="q" dir="auto">${e(v.q)}</div><p>Your answer:</p><div class="row" dir="auto">${e(me.answer)||'<i>No answer</i>'}</div><p class="sm">The host is checking answers… 🤞</p></div>`;
+ else{const r=me.credit===1?['ok','✅ Correct!']:me.credit===.5?['half','🌗 Half credit']:me.answer?['bad','❌ Not this time']:['bad','😴 No answer'];
+  const max=Math.max(1,...v.board.map(p=>p.score));
+  b=`<div class="card"><h2>${v.phase==='final'?'🏆 Final results':'Leaderboard'}</h2>${v.phase==='board'?`<div class="res ${r[0]}">${r[1]}</div>${me.gain?`<div class="gain" style="font-size:1.6em">+${me.gain}</div>`:''}`:''}<div>You're #${me.rank} of ${v.count}</div></div>`+
+  v.board.slice(0,8).map((p,i)=>`<div class="row ${p.name===name?'t1':''}" style="background:linear-gradient(90deg,#ffd54a55 ${p.score/max*100}%,#ffffff14 ${p.score/max*100}%);animation-delay:${i*.07}s"><b>${i+1}. ${e(p.name)}</b><span>${p.score}</span></div>`).join('');
+  if(fresh){if(v.phase==='board'){beep(me.credit>0?880:220,.3,'triangle');navigator.vibrate&&navigator.vibrate(me.credit>0?[80,40,80]:200)}if(v.phase==='final'&&me.rank===1)confetti()}}
+ app.className=fresh?'wrap fresh':'wrap';app.innerHTML=head+b;
+ if(v.phase==='question'){document.getElementById('s').onclick=send;tick()}}
+let ls=-1;function tick(){if(v.phase!=='question')return;const left=Math.max(0,v.endsAt-(Date.now()+off));const t=document.getElementById('t'),b=document.getElementById('b');if(!t)return;
+ const s=Math.ceil(left/1000);t.textContent=s;t.className='time'+(s<=5?' urgent':'');b.style.width=(left/(v.secs*10))+'%';if(s!==ls&&s<=5&&s>0)beep(500,.08,'square',.06);ls=s;if(left>0)setTimeout(tick,200)}
 if(name)fetch('/api/join',{method:'POST',body:JSON.stringify({name})}).then(r=>r.json()).then(d=>{if(d.name){joined=true;connect()}else joinForm()});else joinForm();
 </script></body></html>
