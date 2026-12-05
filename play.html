@@ -1,0 +1,31 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chanukah Challenge</title><link rel="stylesheet" href="/style.css"></head>
+<body><div class="wrap" id="app"></div><script>
+const app=document.getElementById('app');let name=localStorage.getItem('qname')||'',v=null,off=0,joined=false,es;
+const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function connect(){es&&es.close();es=new EventSource('/events?name='+encodeURIComponent(name));
+ es.onmessage=m=>{v=JSON.parse(m.data);off=v.now-Date.now();render()}}
+function joinForm(err){app.innerHTML=`<h1>🕎 Chanukah Challenge</h1><div class="card"><h2>Enter your name</h2><input id="n" maxlength="20" placeholder="Your name" value="${e(name)}"><button id="go">Join game</button><div>${err||''}</div></div>`;
+ document.getElementById('go').onclick=async()=>{const n=document.getElementById('n').value.trim();if(!n)return;
+  const r=await fetch('/api/join',{method:'POST',body:JSON.stringify({name:n})});const d=await r.json();
+  if(d.name){name=d.name;localStorage.setItem('qname',name);joined=true;connect()}else joinForm(d.error)}}
+async function send(){const t=document.getElementById('a').value;await fetch('/api/answer',{method:'POST',body:JSON.stringify({name,text:t})});
+ document.getElementById('st').textContent=t.trim()?'✓ Sent! You can still edit and resend.':''}
+function render(){
+ if(!joined||!v.me&&v.phase!=='lobby'&&!v.me){ if(!joined)return; }
+ const me=v.me||{score:0,gain:0,rank:0,answer:''};
+ const head=`<h1>🕎 ${e(name)}</h1><div class="sm">Score: ${me.score}</div>`;
+ if(v.phase==='lobby'){app.innerHTML=head+`<div class="card"><h2>You're in! 🎉</h2>Waiting for the host to start…<br>${v.count} player(s) joined</div>`}
+ else if(v.phase==='question'){
+  const old=document.getElementById('a');const keep=old?old.value:me.answer;
+  app.innerHTML=head+`<div class="card"><div class="sm">Question ${v.qi+1} / ${v.total}</div><div class="q" dir="auto">${e(v.q)}</div><div class="time" id="t"></div><div class="bar"><i id="b"></i></div></div>
+  <textarea id="a" rows="4" dir="auto" placeholder="Type your answer…">${e(keep)}</textarea><button id="s">Send answer</button><div id="st" class="sm">${me.answer?'✓ Sent! You can still edit and resend.':''}</div>`;
+  document.getElementById('s').onclick=send;tick()}
+ else if(v.phase==='review'){app.innerHTML=head+`<div class="card"><h2>⏱ Time's up!</h2><div class="q" dir="auto">${e(v.q)}</div><p>Your answer:</p><div class="row" dir="auto">${e(me.answer)||'<i>No answer</i>'}</div><p class="sm">The host is checking answers…</p></div>`}
+ else if(v.phase==='board'||v.phase==='final'){
+  app.innerHTML=head+`<div class="card"><h2>${v.phase==='final'?'🏆 Final results':'Leaderboard'}</h2>${me.gain?`<div class="gain">+${me.gain} this round!</div>`:''}<div>You're #${me.rank} of ${v.count}</div></div>`+
+  v.board.slice(0,8).map((p,i)=>`<div class="row ${p.name===name?'t1':''}"><b>${i+1}. ${e(p.name)}</b><span>${p.score}</span></div>`).join('')}}
+function tick(){if(v.phase!=='question')return;const left=Math.max(0,v.endsAt-(Date.now()+off));
+ const t=document.getElementById('t'),b=document.getElementById('b');if(!t)return;t.textContent=Math.ceil(left/1000);b.style.width=(left/(v.secs*10))+'%';
+ if(left>0)requestAnimationFrame(()=>setTimeout(tick,200))}
+if(name)fetch('/api/join',{method:'POST',body:JSON.stringify({name})}).then(r=>r.json()).then(d=>{if(d.name){joined=true;connect()}else joinForm()});else joinForm();
+</script></body></html>

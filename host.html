@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Host – Chanukah Challenge</title><link rel="stylesheet" href="/style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script></head>
+<body><div class="wrap" id="app" style="max-width:900px"></div><script>
+const KEY=new URLSearchParams(location.search).get('key')||'';let v=null,off=0,secs=45;
+const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const act=(action,x={})=>fetch('/api/host',{method:'POST',body:JSON.stringify({key:KEY,action,secs,...x})});
+const link=location.origin+'/';
+const es=new EventSource('/events?key='+encodeURIComponent(KEY));es.onmessage=m=>{v=JSON.parse(m.data);off=v.now-Date.now();secs=v.secs;render()};
+function btns(){const p=v.phase;
+ if(p==='lobby')return `<button onclick="act('start')">▶ Start game</button>`;
+ if(p==='question')return `<button class="sec" onclick="act('close')">⏹ End question now</button>`;
+ if(p==='review')return `<button onclick="act('board')">📊 Show leaderboard</button>`;
+ if(p==='board')return `<button onclick="act('start')">${v.qi+1>=v.total?'🏆 Finish':'➡ Next question'}</button>`;
+ return `<button class="bad" onclick="confirm('Reset the whole game?')&&act('reset')">Reset game</button>`}
+function render(){
+ const a=document.activeElement;if(a&&a.id==='secs')return;
+ let h=`<h1>🕎 Chanukah Challenge – Host</h1>`;
+ if(!KEY)h+='<div class="card bad">Open this page with ?key=YOUR_HOST_KEY</div>';
+ if(v.phase==='lobby'){h+=`<div class="card"><h2>Scan to join</h2><div id="qr"></div><div style="margin:10px;font-size:1.3em;direction:ltr">${link}</div><h2>${v.count} player(s)</h2>`+v.board.map(p=>`<span class="row" style="display:inline-flex">${e(p.name)} <button class="bad" style="padding:2px 8px" onclick="act('kick',{name:'${e(p.name).replace(/'/g,'')}'})">×</button></span>`).join(' ')+`</div>`}
+ else if(v.q){h+=`<div class="card"><div class="sm">Question ${v.qi+1} / ${v.total} · ${v.answered}/${v.count} answered</div><div class="q" dir="auto" style="font-size:2.2em">${e(v.q)}</div>${v.phase==='question'?`<div class="time" id="t"></div><div class="bar"><i id="b"></i></div>`:''}</div>`}
+ if(v.phase==='review')h+=`<div class="card"><h2>Mark the answers</h2>`+(v.answers.map(x=>`<div class="row"><b>${e(x.name)}</b><span class="ans" dir="auto">${e(x.text)||'<i class=sm>no answer</i>'}</span><span class="gain">${x.gain?'+'+x.gain:''}</span>
+  <button class="bad" onclick="act('credit',{name:'${e(x.name)}',credit:0})" style="opacity:${x.credit===0?1:.4}">✗</button><button class="half" onclick="act('credit',{name:'${e(x.name)}',credit:.5})" style="opacity:${x.credit===.5?1:.4}">½</button><button class="ok" onclick="act('credit',{name:'${e(x.name)}',credit:1})" style="opacity:${x.credit===1?1:.4}">✓</button></div>`).join('')||'No players')+`</div>`;
+ if(v.phase==='board'||v.phase==='final')h+=`<div class="card"><h2>${v.phase==='final'?'🏆 Final results':'Leaderboard'}</h2>`+v.board.slice(0,10).map((p,i)=>`<div class="row ${i<3?'t1':''}" style="font-size:1.3em"><b>${['🥇','🥈','🥉'][i]||i+1+'.'} ${e(p.name)}</b><span>${p.score} ${p.gain?`<span class=gain>+${p.gain}</span>`:''}</span></div>`).join('')+`</div>`;
+ h+=`<div>${btns()}</div><div class="card sm">Seconds per question: <input id="secs" type="number" min="5" max="600" value="${secs}" style="width:90px;display:inline" onchange="secs=+this.value">
+  &nbsp; Jump to question #: <input id="jq" type="number" min="1" max="${v.total}" style="width:90px;display:inline"><button class="sec" onclick="act('jump',{qi:document.getElementById('jq').value})">Go</button>
+  ${v.phase!=='lobby'&&v.phase!=='final'?`<button class="bad" onclick="confirm('Reset the whole game?')&&act('reset')">Reset</button>`:''}</div>`;
+ document.getElementById('app').innerHTML=h;
+ if(v.phase==='lobby'&&window.QRCode)new QRCode(document.getElementById('qr'),{text:link,width:240,height:240});
+ tick()}
+function tick(){if(!v||v.phase!=='question')return;const left=Math.max(0,v.endsAt-(Date.now()+off));const t=document.getElementById('t'),b=document.getElementById('b');if(!t)return;
+ t.textContent=Math.ceil(left/1000);b.style.width=(left/(v.secs*10))+'%';if(left>0)setTimeout(tick,200)}
+</script></body></html>
