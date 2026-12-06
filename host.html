@@ -35,8 +35,8 @@ function render(){
   if(v.phase==='final'&&v.board.length>=1){const t=v.board.slice(0,3),m=[[1,'🥈','70%',.6],[0,'🥇','100%',1.2],[2,'🥉','50%',0]];
    h+=`<div class="pod">`+m.filter(x=>t[x[0]]).map(x=>`<div style="height:${x[2]};animation-delay:${x[3]}s"><div style="all:unset;font-size:2em">${x[1]}</div><div style="all:unset;display:block">${e(t[x[0]].name)}<br>${t[x[0]].score}</div></div>`).join('')+`</div>`}
   h+=v.board.slice(0,10).map((p,i)=>`<div class="row ${i<3?'t1':''}" style="font-size:1.3em;background:linear-gradient(90deg,#ffd54a55 ${p.score/max*100}%,#ffffff14 ${p.score/max*100}%);animation-delay:${i*.08}s"><b>${['🥇','🥈','🥉'][i]||i+1+'.'} ${e(p.name)}</b><span>${p.score} ${p.gain&&v.phase==='board'?`<span class=gain>+${p.gain}</span>`:''}</span></div>`).join('')+`</div>`}
- h+=`<div>${btns()}</div><div class="card sm">Seconds per question: <input id="secs" type="number" min="5" max="600" value="${secs}" style="width:90px;display:inline" onchange="secs=+this.value">
-  &nbsp; Jump to question #: <input id="jq" type="number" min="1" max="${v.total}" style="width:90px;display:inline"><button class="sec" onclick="act('jump',{qi:document.getElementById('jq').value})">Go</button>
+ h+=`<div>${btns()}</div><div class="card sm">Seconds per question: <input id="secs" onblur="render()" type="number" min="5" max="600" value="${secs}" style="width:90px;display:inline" onchange="secs=+this.value">
+  &nbsp; Jump to question #: <input id="jq" onblur="render()" type="number" min="1" max="${v.total}" style="width:90px;display:inline"><button class="sec" onclick="act('jump',{qi:document.getElementById('jq').value})">Go</button>
   ${v.phase!=='lobby'&&v.phase!=='final'?`<button class="bad" onclick="confirm('Reset the whole game?')&&act('reset')">Reset</button>`:''}</div>`;
  app.className=fresh?'wrap fresh':'wrap';app.innerHTML=h;
  if(v.phase==='lobby'&&window.QRCode)new QRCode(document.getElementById('qr'),{text:link,width:260,height:260});tick()}

@@ -9,13 +9,16 @@ const st=document.createElement('div');st.className='stars';for(let i=0;i<45;i++
 const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const lit=v=>{const x=v.qi+(['review','board','final'].includes(v.phase)?1:0);return x<=0?0:(x%8||8)};
 const app=document.getElementById('app');let name=localStorage.getItem('qname')||'',v=null,off=0,joined=false,es,shown='',lastKey='';
-function connect(){es&&es.close();es=new EventSource('/events?name='+encodeURIComponent(name));es.onmessage=m=>{v=JSON.parse(m.data);off=v.now-Date.now();render()}}
+function connect(){es&&es.close();es=new EventSource('/events?name='+encodeURIComponent(name));es.onopen=()=>{fetch('/api/join',{method:'POST',body:JSON.stringify({name})})};es.onmessage=m=>{v=JSON.parse(m.data);off=v.now-Date.now();render()}}
 function joinForm(err){app.innerHTML=`<div class="fresh">${menorah(8)}<h1>Chanukah Challenge</h1><div class="card"><h2>Enter your name</h2><input id="n" maxlength="20" placeholder="Your name" value="${e(name)}"><button id="go">Join game 🕎</button><div>${err||''}</div></div></div>`;
  document.getElementById('go').onclick=async()=>{beep(660,.1);const n=document.getElementById('n').value.trim();if(!n)return;
   const r=await fetch('/api/join',{method:'POST',body:JSON.stringify({name:n})});const d=await r.json();
   if(d.name){name=d.name;localStorage.setItem('qname',name);joined=true;connect()}else joinForm(d.error)}}
-async function send(){const t=document.getElementById('a').value;await fetch('/api/answer',{method:'POST',body:JSON.stringify({name,text:t})});beep(880,.1);
- document.getElementById('st').textContent=t.trim()?'✓ Sent! You can still edit and resend.':''}
+async function send(){const t=document.getElementById('a').value,st=document.getElementById('st');
+ const post=()=>fetch('/api/answer',{method:'POST',body:JSON.stringify({name,text:t})});
+ let r=await post();
+ if(!r.ok){await fetch('/api/join',{method:'POST',body:JSON.stringify({name})});r=await post()}
+ if(r.ok){beep(880,.1);st.textContent=t.trim()?'✓ Sent! You can still edit and resend.':''}else st.textContent='⚠ Not sent – time is up or connection lost. Refresh the page.'}
 function render(){
  if(!joined)return;const key=v.phase+':'+v.qi;
  if(v.phase==='question'&&shown===key&&document.getElementById('a'))return;
